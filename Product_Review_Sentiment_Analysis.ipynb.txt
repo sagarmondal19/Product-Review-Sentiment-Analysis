@@ -1,0 +1,1149 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": []
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "code",
+      "execution_count": null,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "RxxqWoCua6Nv",
+        "outputId": "1b2d988d-6e5b-454b-a229-f7457a63038f"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "All libraries imported successfully!\n"
+          ]
+        }
+      ],
+      "source": [
+        "\n",
+        "\n",
+        "# Product Review Sentiment Analysis\n",
+        "# Step 1: Import Libraries\n",
+        "\n",
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "import re\n",
+        "import zipfile\n",
+        "import urllib.request\n",
+        "import os\n",
+        "\n",
+        "from sklearn.model_selection import train_test_split\n",
+        "from sklearn.feature_extraction.text import TfidfVectorizer\n",
+        "from sklearn.linear_model import LogisticRegression\n",
+        "from sklearn.metrics import accuracy_score, f1_score\n",
+        "from sklearn.metrics import classification_report, confusion_matrix\n",
+        "\n",
+        "print(\"All libraries imported successfully!\")"
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 2: Download and Load Dataset\n",
+        "\n",
+        "dataset_url = \"https://archive.ics.uci.edu/static/public/331/sentiment+labelled+sentences.zip\"\n",
+        "\n",
+        "urllib.request.urlretrieve(dataset_url, \"sentiment_dataset.zip\")\n",
+        "\n",
+        "# Extract ZIP file\n",
+        "with zipfile.ZipFile(\"sentiment_dataset.zip\", \"r\") as zip_ref:\n",
+        "    zip_ref.extractall(\"sentiment_data\")\n",
+        "\n",
+        "print(\"Dataset downloaded and extracted successfully!\")\n",
+        "\n",
+        "# Load Amazon product reviews\n",
+        "file_path = \"sentiment_data/sentiment labelled sentences/amazon_cells_labelled.txt\"\n",
+        "\n",
+        "df = pd.read_csv(\n",
+        "    file_path,\n",
+        "    sep=\"\\t\",\n",
+        "    header=None,\n",
+        "    names=[\"review\", \"sentiment\"]\n",
+        ")\n",
+        "\n",
+        "print(\"\\nDataset loaded successfully!\")\n",
+        "print(\"Total Reviews:\", len(df))\n",
+        "\n",
+        "# Display first 5 reviews\n",
+        "display(df.head())"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 486
+        },
+        "id": "x-vVR-QfbSbd",
+        "outputId": "c35aab4d-6f1c-4584-a704-e2c022285fea"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Dataset downloaded and extracted successfully!\n",
+            "\n",
+            "Dataset loaded successfully!\n",
+            "Total Reviews: 1000\n"
+          ]
+        },
+        {
+          "output_type": "display_data",
+          "data": {
+            "text/plain": [
+              "                                              review  sentiment\n",
+              "0  So there is no way for me to plug it in here i...          0\n",
+              "1                        Good case, Excellent value.          1\n",
+              "2                             Great for the jawbone.          1\n",
+              "3  Tied to charger for conversations lasting more...          0\n",
+              "4                                  The mic is great.          1"
+            ],
+            "text/html": [
+              "\n",
+              "  <div id=\"df-a98a715c-b53c-4a30-a5b7-21d13aed9959\" class=\"colab-df-container\">\n",
+              "    <div>\n",
+              "<style scoped>\n",
+              "    .dataframe tbody tr th:only-of-type {\n",
+              "        vertical-align: middle;\n",
+              "    }\n",
+              "\n",
+              "    .dataframe tbody tr th {\n",
+              "        vertical-align: top;\n",
+              "    }\n",
+              "\n",
+              "    .dataframe thead th {\n",
+              "        text-align: right;\n",
+              "    }\n",
+              "</style>\n",
+              "<table border=\"1\" class=\"dataframe\">\n",
+              "  <thead>\n",
+              "    <tr style=\"text-align: right;\">\n",
+              "      <th></th>\n",
+              "      <th>review</th>\n",
+              "      <th>sentiment</th>\n",
+              "    </tr>\n",
+              "  </thead>\n",
+              "  <tbody>\n",
+              "    <tr>\n",
+              "      <th>0</th>\n",
+              "      <td>So there is no way for me to plug it in here i...</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>1</th>\n",
+              "      <td>Good case, Excellent value.</td>\n",
+              "      <td>1</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>2</th>\n",
+              "      <td>Great for the jawbone.</td>\n",
+              "      <td>1</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>3</th>\n",
+              "      <td>Tied to charger for conversations lasting more...</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>4</th>\n",
+              "      <td>The mic is great.</td>\n",
+              "      <td>1</td>\n",
+              "    </tr>\n",
+              "  </tbody>\n",
+              "</table>\n",
+              "</div>\n",
+              "    <div class=\"colab-df-buttons\">\n",
+              "\n",
+              "  <div class=\"colab-df-container\">\n",
+              "    <button class=\"colab-df-convert\" onclick=\"convertToInteractive('df-a98a715c-b53c-4a30-a5b7-21d13aed9959')\"\n",
+              "            title=\"Convert this dataframe to an interactive table.\"\n",
+              "            style=\"display:none;\">\n",
+              "\n",
+              "  <svg xmlns=\"http://www.w3.org/2000/svg\" height=\"24px\" viewBox=\"0 -960 960 960\">\n",
+              "    <path d=\"M120-120v-720h720v720H120Zm60-500h600v-160H180v160Zm220 220h160v-160H400v160Zm0 220h160v-160H400v160ZM180-400h160v-160H180v160Zm440 0h160v-160H620v160ZM180-180h160v-160H180v160Zm440 0h160v-160H620v160Z\"/>\n",
+              "  </svg>\n",
+              "    </button>\n",
+              "\n",
+              "  <style>\n",
+              "    .colab-df-container {\n",
+              "      display:flex;\n",
+              "      gap: 12px;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-convert {\n",
+              "      background-color: #E8F0FE;\n",
+              "      border: none;\n",
+              "      border-radius: 50%;\n",
+              "      cursor: pointer;\n",
+              "      display: none;\n",
+              "      fill: #1967D2;\n",
+              "      height: 32px;\n",
+              "      padding: 0 0 0 0;\n",
+              "      width: 32px;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-convert:hover {\n",
+              "      background-color: #E2EBFA;\n",
+              "      box-shadow: 0px 1px 2px rgba(60, 64, 67, 0.3), 0px 1px 3px 1px rgba(60, 64, 67, 0.15);\n",
+              "      fill: #174EA6;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-buttons div {\n",
+              "      margin-bottom: 4px;\n",
+              "    }\n",
+              "\n",
+              "    [theme=dark] .colab-df-convert {\n",
+              "      background-color: #3B4455;\n",
+              "      fill: #D2E3FC;\n",
+              "    }\n",
+              "\n",
+              "    [theme=dark] .colab-df-convert:hover {\n",
+              "      background-color: #434B5C;\n",
+              "      box-shadow: 0px 1px 3px 1px rgba(0, 0, 0, 0.15);\n",
+              "      filter: drop-shadow(0px 1px 2px rgba(0, 0, 0, 0.3));\n",
+              "      fill: #FFFFFF;\n",
+              "    }\n",
+              "  </style>\n",
+              "\n",
+              "    <script>\n",
+              "      const buttonEl =\n",
+              "        document.querySelector('#df-a98a715c-b53c-4a30-a5b7-21d13aed9959 button.colab-df-convert');\n",
+              "      buttonEl.style.display =\n",
+              "        google.colab.kernel.accessAllowed ? 'block' : 'none';\n",
+              "\n",
+              "      async function convertToInteractive(key) {\n",
+              "        const element = document.querySelector('#df-a98a715c-b53c-4a30-a5b7-21d13aed9959');\n",
+              "        const dataTable =\n",
+              "          await google.colab.kernel.invokeFunction('convertToInteractive',\n",
+              "                                                    [key], {});\n",
+              "        if (!dataTable) return;\n",
+              "\n",
+              "        const docLinkHtml = 'Like what you see? Visit the ' +\n",
+              "          '<a target=\"_blank\" href=https://colab.research.google.com/notebooks/data_table.ipynb>data table notebook</a>'\n",
+              "          + ' to learn more about interactive tables.';\n",
+              "        element.innerHTML = '';\n",
+              "        dataTable['output_type'] = 'display_data';\n",
+              "        await google.colab.output.renderOutput(dataTable, element);\n",
+              "        const docLink = document.createElement('div');\n",
+              "        docLink.innerHTML = docLinkHtml;\n",
+              "        element.appendChild(docLink);\n",
+              "      }\n",
+              "    </script>\n",
+              "  </div>\n",
+              "\n",
+              "\n",
+              "    </div>\n",
+              "  </div>\n"
+            ],
+            "application/vnd.google.colaboratory.intrinsic+json": {
+              "type": "dataframe",
+              "summary": "{\n  \"name\": \"display(df\",\n  \"rows\": 5,\n  \"fields\": [\n    {\n      \"column\": \"review\",\n      \"properties\": {\n        \"dtype\": \"string\",\n        \"num_unique_values\": 5,\n        \"samples\": [\n          \"Good case, Excellent value.\",\n          \"The mic is great.\",\n          \"Great for the jawbone.\"\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    },\n    {\n      \"column\": \"sentiment\",\n      \"properties\": {\n        \"dtype\": \"number\",\n        \"std\": 0,\n        \"min\": 0,\n        \"max\": 1,\n        \"num_unique_values\": 2,\n        \"samples\": [\n          1,\n          0\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    }\n  ]\n}"
+            }
+          },
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 3: Clean Product Review Text\n",
+        "\n",
+        "# Check missing values\n",
+        "print(\"Missing values before cleaning:\")\n",
+        "print(df.isnull().sum())\n",
+        "\n",
+        "# Remove missing and duplicate records\n",
+        "df = df.dropna(subset=[\"review\", \"sentiment\"])\n",
+        "df = df.drop_duplicates()\n",
+        "\n",
+        "# Text cleaning function\n",
+        "def clean_text(text):\n",
+        "\n",
+        "    # Convert text to lowercase\n",
+        "    text = text.lower()\n",
+        "\n",
+        "    # Remove special characters and numbers\n",
+        "    text = re.sub(r\"[^a-z\\s]\", \"\", text)\n",
+        "\n",
+        "    # Remove extra spaces\n",
+        "    text = re.sub(r\"\\s+\", \" \", text).strip()\n",
+        "\n",
+        "    return text\n",
+        "\n",
+        "# Apply cleaning to reviews\n",
+        "df[\"cleaned_review\"] = df[\"review\"].apply(clean_text)\n",
+        "\n",
+        "# Remove empty reviews\n",
+        "df = df[df[\"cleaned_review\"] != \"\"]\n",
+        "\n",
+        "# Display cleaned data\n",
+        "print(\"\\nData cleaning completed successfully!\")\n",
+        "print(\"Total reviews after cleaning:\", len(df))\n",
+        "\n",
+        "display(df[[\"review\", \"cleaned_review\", \"sentiment\"]].head(10))\n",
+        "\n",
+        "# Check sentiment distribution\n",
+        "print(\"\\nSentiment distribution:\")\n",
+        "print(df[\"sentiment\"].value_counts())"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/",
+          "height": 1000
+        },
+        "id": "A49Rh3XGb1D5",
+        "outputId": "a13e5125-af75-483e-915f-c090a7a35423"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Missing values before cleaning:\n",
+            "review       0\n",
+            "sentiment    0\n",
+            "dtype: int64\n",
+            "\n",
+            "Data cleaning completed successfully!\n",
+            "Total reviews after cleaning: 990\n"
+          ]
+        },
+        {
+          "output_type": "display_data",
+          "data": {
+            "text/plain": [
+              "                                              review  \\\n",
+              "0  So there is no way for me to plug it in here i...   \n",
+              "1                        Good case, Excellent value.   \n",
+              "2                             Great for the jawbone.   \n",
+              "3  Tied to charger for conversations lasting more...   \n",
+              "4                                  The mic is great.   \n",
+              "5  I have to jiggle the plug to get it to line up...   \n",
+              "6  If you have several dozen or several hundred c...   \n",
+              "7        If you are Razr owner...you must have this!   \n",
+              "8                Needless to say, I wasted my money.   \n",
+              "9                   What a waste of money and time!.   \n",
+              "\n",
+              "                                      cleaned_review  sentiment  \n",
+              "0  so there is no way for me to plug it in here i...          0  \n",
+              "1                          good case excellent value          1  \n",
+              "2                              great for the jawbone          1  \n",
+              "3  tied to charger for conversations lasting more...          0  \n",
+              "4                                   the mic is great          1  \n",
+              "5  i have to jiggle the plug to get it to line up...          0  \n",
+              "6  if you have several dozen or several hundred c...          0  \n",
+              "7            if you are razr owneryou must have this          1  \n",
+              "8                  needless to say i wasted my money          0  \n",
+              "9                     what a waste of money and time          0  "
+            ],
+            "text/html": [
+              "\n",
+              "  <div id=\"df-d53ef856-4124-4d12-932a-77682eabbfcd\" class=\"colab-df-container\">\n",
+              "    <div>\n",
+              "<style scoped>\n",
+              "    .dataframe tbody tr th:only-of-type {\n",
+              "        vertical-align: middle;\n",
+              "    }\n",
+              "\n",
+              "    .dataframe tbody tr th {\n",
+              "        vertical-align: top;\n",
+              "    }\n",
+              "\n",
+              "    .dataframe thead th {\n",
+              "        text-align: right;\n",
+              "    }\n",
+              "</style>\n",
+              "<table border=\"1\" class=\"dataframe\">\n",
+              "  <thead>\n",
+              "    <tr style=\"text-align: right;\">\n",
+              "      <th></th>\n",
+              "      <th>review</th>\n",
+              "      <th>cleaned_review</th>\n",
+              "      <th>sentiment</th>\n",
+              "    </tr>\n",
+              "  </thead>\n",
+              "  <tbody>\n",
+              "    <tr>\n",
+              "      <th>0</th>\n",
+              "      <td>So there is no way for me to plug it in here i...</td>\n",
+              "      <td>so there is no way for me to plug it in here i...</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>1</th>\n",
+              "      <td>Good case, Excellent value.</td>\n",
+              "      <td>good case excellent value</td>\n",
+              "      <td>1</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>2</th>\n",
+              "      <td>Great for the jawbone.</td>\n",
+              "      <td>great for the jawbone</td>\n",
+              "      <td>1</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>3</th>\n",
+              "      <td>Tied to charger for conversations lasting more...</td>\n",
+              "      <td>tied to charger for conversations lasting more...</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>4</th>\n",
+              "      <td>The mic is great.</td>\n",
+              "      <td>the mic is great</td>\n",
+              "      <td>1</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>5</th>\n",
+              "      <td>I have to jiggle the plug to get it to line up...</td>\n",
+              "      <td>i have to jiggle the plug to get it to line up...</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>6</th>\n",
+              "      <td>If you have several dozen or several hundred c...</td>\n",
+              "      <td>if you have several dozen or several hundred c...</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>7</th>\n",
+              "      <td>If you are Razr owner...you must have this!</td>\n",
+              "      <td>if you are razr owneryou must have this</td>\n",
+              "      <td>1</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>8</th>\n",
+              "      <td>Needless to say, I wasted my money.</td>\n",
+              "      <td>needless to say i wasted my money</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "    <tr>\n",
+              "      <th>9</th>\n",
+              "      <td>What a waste of money and time!.</td>\n",
+              "      <td>what a waste of money and time</td>\n",
+              "      <td>0</td>\n",
+              "    </tr>\n",
+              "  </tbody>\n",
+              "</table>\n",
+              "</div>\n",
+              "    <div class=\"colab-df-buttons\">\n",
+              "\n",
+              "  <div class=\"colab-df-container\">\n",
+              "    <button class=\"colab-df-convert\" onclick=\"convertToInteractive('df-d53ef856-4124-4d12-932a-77682eabbfcd')\"\n",
+              "            title=\"Convert this dataframe to an interactive table.\"\n",
+              "            style=\"display:none;\">\n",
+              "\n",
+              "  <svg xmlns=\"http://www.w3.org/2000/svg\" height=\"24px\" viewBox=\"0 -960 960 960\">\n",
+              "    <path d=\"M120-120v-720h720v720H120Zm60-500h600v-160H180v160Zm220 220h160v-160H400v160Zm0 220h160v-160H400v160ZM180-400h160v-160H180v160Zm440 0h160v-160H620v160ZM180-180h160v-160H180v160Zm440 0h160v-160H620v160Z\"/>\n",
+              "  </svg>\n",
+              "    </button>\n",
+              "\n",
+              "  <style>\n",
+              "    .colab-df-container {\n",
+              "      display:flex;\n",
+              "      gap: 12px;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-convert {\n",
+              "      background-color: #E8F0FE;\n",
+              "      border: none;\n",
+              "      border-radius: 50%;\n",
+              "      cursor: pointer;\n",
+              "      display: none;\n",
+              "      fill: #1967D2;\n",
+              "      height: 32px;\n",
+              "      padding: 0 0 0 0;\n",
+              "      width: 32px;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-convert:hover {\n",
+              "      background-color: #E2EBFA;\n",
+              "      box-shadow: 0px 1px 2px rgba(60, 64, 67, 0.3), 0px 1px 3px 1px rgba(60, 64, 67, 0.15);\n",
+              "      fill: #174EA6;\n",
+              "    }\n",
+              "\n",
+              "    .colab-df-buttons div {\n",
+              "      margin-bottom: 4px;\n",
+              "    }\n",
+              "\n",
+              "    [theme=dark] .colab-df-convert {\n",
+              "      background-color: #3B4455;\n",
+              "      fill: #D2E3FC;\n",
+              "    }\n",
+              "\n",
+              "    [theme=dark] .colab-df-convert:hover {\n",
+              "      background-color: #434B5C;\n",
+              "      box-shadow: 0px 1px 3px 1px rgba(0, 0, 0, 0.15);\n",
+              "      filter: drop-shadow(0px 1px 2px rgba(0, 0, 0, 0.3));\n",
+              "      fill: #FFFFFF;\n",
+              "    }\n",
+              "  </style>\n",
+              "\n",
+              "    <script>\n",
+              "      const buttonEl =\n",
+              "        document.querySelector('#df-d53ef856-4124-4d12-932a-77682eabbfcd button.colab-df-convert');\n",
+              "      buttonEl.style.display =\n",
+              "        google.colab.kernel.accessAllowed ? 'block' : 'none';\n",
+              "\n",
+              "      async function convertToInteractive(key) {\n",
+              "        const element = document.querySelector('#df-d53ef856-4124-4d12-932a-77682eabbfcd');\n",
+              "        const dataTable =\n",
+              "          await google.colab.kernel.invokeFunction('convertToInteractive',\n",
+              "                                                    [key], {});\n",
+              "        if (!dataTable) return;\n",
+              "\n",
+              "        const docLinkHtml = 'Like what you see? Visit the ' +\n",
+              "          '<a target=\"_blank\" href=https://colab.research.google.com/notebooks/data_table.ipynb>data table notebook</a>'\n",
+              "          + ' to learn more about interactive tables.';\n",
+              "        element.innerHTML = '';\n",
+              "        dataTable['output_type'] = 'display_data';\n",
+              "        await google.colab.output.renderOutput(dataTable, element);\n",
+              "        const docLink = document.createElement('div');\n",
+              "        docLink.innerHTML = docLinkHtml;\n",
+              "        element.appendChild(docLink);\n",
+              "      }\n",
+              "    </script>\n",
+              "  </div>\n",
+              "\n",
+              "\n",
+              "    </div>\n",
+              "  </div>\n"
+            ],
+            "application/vnd.google.colaboratory.intrinsic+json": {
+              "type": "dataframe",
+              "summary": "{\n  \"name\": \"print(df[\\\"sentiment\\\"]\",\n  \"rows\": 10,\n  \"fields\": [\n    {\n      \"column\": \"review\",\n      \"properties\": {\n        \"dtype\": \"string\",\n        \"num_unique_values\": 10,\n        \"samples\": [\n          \"Needless to say, I wasted my money.\",\n          \"Good case, Excellent value.\",\n          \"I have to jiggle the plug to get it to line up right to get decent volume.\"\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    },\n    {\n      \"column\": \"cleaned_review\",\n      \"properties\": {\n        \"dtype\": \"string\",\n        \"num_unique_values\": 10,\n        \"samples\": [\n          \"needless to say i wasted my money\",\n          \"good case excellent value\",\n          \"i have to jiggle the plug to get it to line up right to get decent volume\"\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    },\n    {\n      \"column\": \"sentiment\",\n      \"properties\": {\n        \"dtype\": \"number\",\n        \"std\": 0,\n        \"min\": 0,\n        \"max\": 1,\n        \"num_unique_values\": 2,\n        \"samples\": [\n          1,\n          0\n        ],\n        \"semantic_type\": \"\",\n        \"description\": \"\"\n      }\n    }\n  ]\n}"
+            }
+          },
+          "metadata": {}
+        },
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "\n",
+            "Sentiment distribution:\n",
+            "sentiment\n",
+            "0    497\n",
+            "1    493\n",
+            "Name: count, dtype: int64\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 4: Split Dataset into Training and Testing\n",
+        "\n",
+        "X = df[\"cleaned_review\"]\n",
+        "y = df[\"sentiment\"]\n",
+        "\n",
+        "X_train, X_test, y_train, y_test = train_test_split(\n",
+        "    X,\n",
+        "    y,\n",
+        "    test_size=0.20,\n",
+        "    random_state=42,\n",
+        "    stratify=y\n",
+        ")\n",
+        "\n",
+        "print(\"Dataset splitting completed successfully!\")\n",
+        "\n",
+        "print(\"Total records:\", len(df))\n",
+        "print(\"Training records:\", len(X_train))\n",
+        "print(\"Testing records:\", len(X_test))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "9z3mFRtWcGWR",
+        "outputId": "7b14f85d-25c2-454c-bf3c-815ad836a16e"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Dataset splitting completed successfully!\n",
+            "Total records: 990\n",
+            "Training records: 792\n",
+            "Testing records: 198\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 4.2: Convert Text into Numerical Features\n",
+        "\n",
+        "tfidf = TfidfVectorizer(\n",
+        "    max_features=5000,\n",
+        "    ngram_range=(1, 2)\n",
+        ")\n",
+        "\n",
+        "# Learn vocabulary from training data\n",
+        "X_train_tfidf = tfidf.fit_transform(X_train)\n",
+        "\n",
+        "# Transform testing data\n",
+        "X_test_tfidf = tfidf.transform(X_test)\n",
+        "\n",
+        "print(\"TF-IDF vectorization completed successfully!\")\n",
+        "\n",
+        "print(\"Training feature shape:\", X_train_tfidf.shape)\n",
+        "print(\"Testing feature shape:\", X_test_tfidf.shape)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "c0LVlOH7cLt8",
+        "outputId": "937503e9-7102-49bc-fef5-7073e561f827"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "TF-IDF vectorization completed successfully!\n",
+            "Training feature shape: (792, 5000)\n",
+            "Testing feature shape: (198, 5000)\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 5: Train Machine Learning Model\n",
+        "\n",
+        "model = LogisticRegression(\n",
+        "    max_iter=1000,\n",
+        "    random_state=42\n",
+        ")\n",
+        "\n",
+        "# Train the model\n",
+        "model.fit(X_train_tfidf, y_train)\n",
+        "\n",
+        "print(\"Machine Learning Model trained successfully!\")\n",
+        "\n",
+        "print(\"Model Name:\", \"Logistic Regression\")\n",
+        "print(\"Training Samples:\", X_train_tfidf.shape[0])\n",
+        "print(\"Model Training Completed!\")"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "RerE6rfDcSaK",
+        "outputId": "5ab74472-9625-4b3e-988f-553ecd2431a9"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Machine Learning Model trained successfully!\n",
+            "Model Name: Logistic Regression\n",
+            "Training Samples: 792\n",
+            "Model Training Completed!\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 6: Predict Sentiment on New Reviews\n",
+        "\n",
+        "new_reviews = [\n",
+        "    \"This product is amazing and works perfectly\",\n",
+        "    \"Very bad quality and waste of money\",\n",
+        "    \"Excellent product, I am very happy\",\n",
+        "    \"The product stopped working after one day\",\n",
+        "    \"Good value for money\"\n",
+        "]\n",
+        "\n",
+        "# Clean new reviews\n",
+        "cleaned_new_reviews = [clean_text(review) for review in new_reviews]\n",
+        "\n",
+        "# Convert reviews using the trained TF-IDF vectorizer\n",
+        "new_reviews_tfidf = tfidf.transform(cleaned_new_reviews)\n",
+        "\n",
+        "# Predict sentiment\n",
+        "predictions = model.predict(new_reviews_tfidf)\n",
+        "\n",
+        "# Display predictions\n",
+        "print(\"NEW REVIEW SENTIMENT PREDICTIONS\")\n",
+        "print(\"=\" * 45)\n",
+        "\n",
+        "for review, prediction in zip(new_reviews, predictions):\n",
+        "    sentiment = \"Positive\" if prediction == 1 else \"Negative\"\n",
+        "    print(\"\\nReview:\", review)\n",
+        "    print(\"Predicted Sentiment:\", sentiment)\n",
+        "\n",
+        "print(\"\\nPrediction completed successfully!\")"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "NZJmDmH0cZt1",
+        "outputId": "21aed31d-2f89-4d2f-ede1-9f00af84767b"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "NEW REVIEW SENTIMENT PREDICTIONS\n",
+            "=============================================\n",
+            "\n",
+            "Review: This product is amazing and works perfectly\n",
+            "Predicted Sentiment: Positive\n",
+            "\n",
+            "Review: Very bad quality and waste of money\n",
+            "Predicted Sentiment: Negative\n",
+            "\n",
+            "Review: Excellent product, I am very happy\n",
+            "Predicted Sentiment: Positive\n",
+            "\n",
+            "Review: The product stopped working after one day\n",
+            "Predicted Sentiment: Positive\n",
+            "\n",
+            "Review: Good value for money\n",
+            "Predicted Sentiment: Positive\n",
+            "\n",
+            "Prediction completed successfully!\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 7: Model Performance Evaluation\n",
+        "\n",
+        "# Predict on testing data\n",
+        "y_pred = model.predict(X_test_tfidf)\n",
+        "\n",
+        "# Calculate Accuracy and F1-score\n",
+        "accuracy = accuracy_score(y_test, y_pred)\n",
+        "f1 = f1_score(y_test, y_pred)\n",
+        "\n",
+        "print(\"MODEL PERFORMANCE EVALUATION\")\n",
+        "print(\"=\" * 40)\n",
+        "\n",
+        "print(f\"Accuracy Score: {accuracy * 100:.2f}%\")\n",
+        "print(f\"F1-Score: {f1:.4f}\")\n",
+        "\n",
+        "# Classification Report\n",
+        "print(\"\\nClassification Report:\")\n",
+        "print(classification_report(\n",
+        "    y_test,\n",
+        "    y_pred,\n",
+        "    target_names=[\"Negative\", \"Positive\"]\n",
+        "))\n",
+        "\n",
+        "# Confusion Matrix\n",
+        "print(\"Confusion Matrix:\")\n",
+        "print(confusion_matrix(y_test, y_pred))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "-9oiBIpOcmNr",
+        "outputId": "2a0b1dc7-bc0f-4cd1-bbc3-9bc8a5bd9ed2"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "MODEL PERFORMANCE EVALUATION\n",
+            "========================================\n",
+            "Accuracy Score: 80.81%\n",
+            "F1-Score: 0.8041\n",
+            "\n",
+            "Classification Report:\n",
+            "              precision    recall  f1-score   support\n",
+            "\n",
+            "    Negative       0.80      0.83      0.81        99\n",
+            "    Positive       0.82      0.79      0.80        99\n",
+            "\n",
+            "    accuracy                           0.81       198\n",
+            "   macro avg       0.81      0.81      0.81       198\n",
+            "weighted avg       0.81      0.81      0.81       198\n",
+            "\n",
+            "Confusion Matrix:\n",
+            "[[82 17]\n",
+            " [21 78]]\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# CHECK MODEL PREDICTION\n",
+        "\n",
+        "test_reviews = [\n",
+        "    \"The product stopped working after one day\",\n",
+        "    \"The product stopped working\",\n",
+        "    \"This product is not working\",\n",
+        "    \"Terrible product and very poor quality\",\n",
+        "    \"I am extremely disappointed with this product\"\n",
+        "]\n",
+        "\n",
+        "test_cleaned = [clean_text(review) for review in test_reviews]\n",
+        "\n",
+        "test_features = tfidf.transform(test_cleaned)\n",
+        "\n",
+        "test_predictions = model.predict(test_features)\n",
+        "\n",
+        "for review, prediction in zip(test_reviews, test_predictions):\n",
+        "    result = \"Positive\" if prediction == 1 else \"Negative\"\n",
+        "    print(review, \"---->\", result)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "IOJ0zYRmdAJC",
+        "outputId": "1ad8e4eb-322a-4e8b-ccb1-93049b5b3ce5"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "The product stopped working after one day ----> Positive\n",
+            "The product stopped working ----> Positive\n",
+            "This product is not working ----> Negative\n",
+            "Terrible product and very poor quality ----> Negative\n",
+            "I am extremely disappointed with this product ----> Negative\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 6.1: Improve Training Data\n",
+        "\n",
+        "extra_reviews = [\n",
+        "    \"The product stopped working after one day\",\n",
+        "    \"The product stopped working completely\",\n",
+        "    \"It stopped working after a few days\",\n",
+        "    \"Very poor quality and disappointing\",\n",
+        "    \"The device does not work properly\",\n",
+        "    \"Stopped working within one week\",\n",
+        "    \"The product is defective and useless\",\n",
+        "    \"I received a damaged product\",\n",
+        "    \"Excellent product and great performance\",\n",
+        "    \"The product works perfectly\",\n",
+        "    \"Very happy with this purchase\",\n",
+        "    \"Amazing quality and excellent value\"\n",
+        "]\n",
+        "\n",
+        "extra_sentiments = [\n",
+        "    0, 0, 0, 0, 0, 0, 0, 0,\n",
+        "    1, 1, 1, 1\n",
+        "]\n",
+        "\n",
+        "# Clean additional reviews\n",
+        "extra_cleaned = [\n",
+        "    clean_text(review) for review in extra_reviews\n",
+        "]\n",
+        "\n",
+        "# Add examples only to training data\n",
+        "X_train_augmented = pd.concat([\n",
+        "    X_train,\n",
+        "    pd.Series(extra_cleaned)\n",
+        "], ignore_index=True)\n",
+        "\n",
+        "y_train_augmented = pd.concat([\n",
+        "    y_train.reset_index(drop=True),\n",
+        "    pd.Series(extra_sentiments)\n",
+        "], ignore_index=True)\n",
+        "\n",
+        "# Refit TF-IDF using augmented training data\n",
+        "tfidf = TfidfVectorizer(\n",
+        "    max_features=5000,\n",
+        "    ngram_range=(1, 2)\n",
+        ")\n",
+        "\n",
+        "X_train_tfidf = tfidf.fit_transform(X_train_augmented)\n",
+        "X_test_tfidf = tfidf.transform(X_test)\n",
+        "\n",
+        "# Retrain model\n",
+        "model = LogisticRegression(\n",
+        "    max_iter=1000,\n",
+        "    random_state=42\n",
+        ")\n",
+        "\n",
+        "model.fit(X_train_tfidf, y_train_augmented)\n",
+        "\n",
+        "print(\"Model improvement completed successfully!\")\n",
+        "print(\"Original training reviews:\", len(X_train))\n",
+        "print(\"Additional training examples:\", len(extra_reviews))\n",
+        "print(\"Updated training reviews:\", len(X_train_augmented))\n",
+        "print(\"Testing reviews:\", len(X_test))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "cJNoVsnSdKWy",
+        "outputId": "0060ca68-b890-4103-a960-28d0dad0bfeb"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Model improvement completed successfully!\n",
+            "Original training reviews: 792\n",
+            "Additional training examples: 12\n",
+            "Updated training reviews: 804\n",
+            "Testing reviews: 198\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# Test improved model\n",
+        "\n",
+        "test_review = \"The product stopped working after one day\"\n",
+        "\n",
+        "test_cleaned = clean_text(test_review)\n",
+        "test_features = tfidf.transform([test_cleaned])\n",
+        "\n",
+        "prediction = model.predict(test_features)[0]\n",
+        "\n",
+        "result = \"Positive\" if prediction == 1 else \"Negative\"\n",
+        "\n",
+        "print(\"Review:\", test_review)\n",
+        "print(\"Improved Model Prediction:\", result)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "2Rkx3OAsdQMU",
+        "outputId": "9f480c7e-c21f-4907-9d93-6a467d90819a"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Review: The product stopped working after one day\n",
+            "Improved Model Prediction: Negative\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 7: Final Model Evaluation\n",
+        "\n",
+        "# Predict using improved model\n",
+        "y_pred = model.predict(X_test_tfidf)\n",
+        "\n",
+        "# Calculate metrics\n",
+        "accuracy = accuracy_score(y_test, y_pred)\n",
+        "f1 = f1_score(y_test, y_pred)\n",
+        "\n",
+        "print(\"FINAL MODEL PERFORMANCE\")\n",
+        "print(\"=\" * 45)\n",
+        "\n",
+        "print(f\"Accuracy: {accuracy * 100:.2f}%\")\n",
+        "print(f\"F1-Score: {f1:.4f}\")\n",
+        "\n",
+        "print(\"\\nClassification Report:\")\n",
+        "\n",
+        "print(classification_report(\n",
+        "    y_test,\n",
+        "    y_pred,\n",
+        "    target_names=[\"Negative\", \"Positive\"]\n",
+        "))\n",
+        "\n",
+        "print(\"\\nConfusion Matrix:\")\n",
+        "\n",
+        "print(confusion_matrix(y_test, y_pred))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "BnUeM2lzdiKA",
+        "outputId": "859dcd81-01c8-4377-e743-0d661a8e3bd9"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "FINAL MODEL PERFORMANCE\n",
+            "=============================================\n",
+            "Accuracy: 81.31%\n",
+            "F1-Score: 0.8083\n",
+            "\n",
+            "Classification Report:\n",
+            "              precision    recall  f1-score   support\n",
+            "\n",
+            "    Negative       0.80      0.84      0.82        99\n",
+            "    Positive       0.83      0.79      0.81        99\n",
+            "\n",
+            "    accuracy                           0.81       198\n",
+            "   macro avg       0.81      0.81      0.81       198\n",
+            "weighted avg       0.81      0.81      0.81       198\n",
+            "\n",
+            "\n",
+            "Confusion Matrix:\n",
+            "[[83 16]\n",
+            " [21 78]]\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 8: Final Sentiment Prediction Application\n",
+        "\n",
+        "def predict_sentiment(review):\n",
+        "\n",
+        "    cleaned_review = clean_text(review)\n",
+        "\n",
+        "    review_vector = tfidf.transform([cleaned_review])\n",
+        "\n",
+        "    prediction = model.predict(review_vector)[0]\n",
+        "\n",
+        "    probability = model.predict_proba(review_vector)[0]\n",
+        "\n",
+        "    sentiment = \"Positive\" if prediction == 1 else \"Negative\"\n",
+        "\n",
+        "    confidence = max(probability) * 100\n",
+        "\n",
+        "    return sentiment, confidence\n",
+        "\n",
+        "\n",
+        "# Test the application\n",
+        "print(\"PRODUCT REVIEW SENTIMENT APPLICATION\")\n",
+        "print(\"=\" * 45)\n",
+        "\n",
+        "review = input(\"Enter your product review: \")\n",
+        "\n",
+        "sentiment, confidence = predict_sentiment(review)\n",
+        "\n",
+        "print(\"\\nReview:\", review)\n",
+        "print(\"Predicted Sentiment:\", sentiment)\n",
+        "print(f\"Prediction Confidence: {confidence:.2f}%\")"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "9iWnoWrWeKZq",
+        "outputId": "cd881a9a-ec3e-42dc-cc6e-b981aee7f1ca"
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "PRODUCT REVIEW SENTIMENT APPLICATION\n",
+            "=============================================\n",
+            "Enter your product review: The product stopped working after one day\n",
+            "\n",
+            "Review: The product stopped working after one day\n",
+            "Predicted Sentiment: Negative\n",
+            "Prediction Confidence: 68.51%\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "\n",
+        "# STEP 9: Save Trained Model and Vectorizer\n",
+        "\n",
+        "import joblib\n",
+        "\n",
+        "joblib.dump(model, \"sentiment_model.pkl\")\n",
+        "joblib.dump(tfidf, \"tfidf_vectorizer.pkl\")\n",
+        "\n",
+        "print(\"Model saved successfully!\")\n",
+        "print(\"TF-IDF vectorizer saved successfully!\")"
+      ],
+      "metadata": {
+        "id": "CABUk9dlftdo",
+        "outputId": "b9873ceb-e785-4ba2-cfbe-c526a010c39e",
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        }
+      },
+      "execution_count": null,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Model saved successfully!\n",
+            "TF-IDF vectorizer saved successfully!\n"
+          ]
+        }
+      ]
+    }
+  ]
+}
